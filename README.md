@@ -90,6 +90,17 @@ fly deploy --ha=false
 
 `--ha=false` keeps it to one machine, which keeps usage within the free monthly allowance.
 
+### Automatic deploys
+
+Every push to `develop` runs the tests and then deploys. This needs a `FLY_API_TOKEN` repository secret:
+
+```bash
+fly tokens create deploy
+gh secret set FLY_API_TOKEN
+```
+
+Without the secret the deploy step is skipped.
+
 ### Verify
 
 ```bash
