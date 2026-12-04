@@ -4,7 +4,6 @@ on:
   push:
     branches: [develop, main]
   pull_request:
-    branches: [develop, main]
 
 permissions:
   contents: read
@@ -38,3 +37,43 @@ jobs:
           name: surefire-reports
           path: '**/target/surefire-reports/**'
           retention-days: 7
+
+  postgres:
+    name: Integration tests on Postgres
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: fittracker
+          POSTGRES_USER: fittracker
+          POSTGRES_PASSWORD: fittracker
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      SPRING_PROFILES_ACTIVE: docker
+      APP_USERNAME: admin
+      APP_PASSWORD: admin
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Run integration tests
+        run: |
+          chmod +x mvnw
+          ./mvnw -B -ntp test -Dtest='*IntegrationTest'

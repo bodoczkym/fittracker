@@ -31,10 +31,26 @@ spring:
 server:
   port: 8080
 
+# Actuator: expose only the health endpoint. The Fly.io healthcheck (fly.toml) hits
+# /actuator/health, which SecurityConfig permits without auth so the platform probe can
+# reach it. Details are hidden — the probe only needs the UP/DOWN status. Applies to both
+# profiles (the docker profile overrides only datasource keys, not this block).
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
 # CORS: allow React frontend during development
 app:
   cors:
     allowed-origins: http://localhost:5173
+  security:
+    username: ${APP_USERNAME:admin}
+    password: ${APP_PASSWORD:admin}
 
 ---
 
@@ -49,6 +65,9 @@ spring:
     driver-class-name: org.postgresql.Driver
     username: fittracker
     password: fittracker
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 0
 
   h2:
     console:
@@ -59,3 +78,13 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
+
+# Behind the Fly.io TLS proxy, so same-origin requests are not mistaken for CORS
+server:
+  forward-headers-strategy: framework
+
+# No defaults: startup fails if the credentials are not set
+app:
+  security:
+    username: ${APP_USERNAME}
+    password: ${APP_PASSWORD}

@@ -7,5 +7,7 @@ import java.util.List;
 
 public interface PlannedExerciseRepository extends JpaRepository<PlannedExercise, Long> {
 
+    boolean existsByExerciseId(Long exerciseId);
+
     List<PlannedExercise> findByWorkoutDayIdOrderByOrderIndex(Long workoutDayId);
 }

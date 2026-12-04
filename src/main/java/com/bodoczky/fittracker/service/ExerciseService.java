@@ -3,6 +3,7 @@ package com.bodoczky.fittracker.service;
 import com.bodoczky.fittracker.dto.ExerciseHistoryEntryResponse;
 import com.bodoczky.fittracker.dto.ExerciseRequest;
 import com.bodoczky.fittracker.dto.ExerciseResponse;
+import com.bodoczky.fittracker.exception.ConflictException;
 import com.bodoczky.fittracker.exception.ResourceNotFoundException;
 import com.bodoczky.fittracker.model.Exercise;
 import com.bodoczky.fittracker.model.ExerciseLog;
@@ -11,6 +12,7 @@ import com.bodoczky.fittracker.model.WorkoutSession;
 import com.bodoczky.fittracker.model.enums.ExerciseCategory;
 import com.bodoczky.fittracker.repository.ExerciseLogRepository;
 import com.bodoczky.fittracker.repository.ExerciseRepository;
+import com.bodoczky.fittracker.repository.PlannedExerciseRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -23,6 +25,7 @@ public class ExerciseService {
 
     private final ExerciseRepository exerciseRepository;
     private final ExerciseLogRepository exerciseLogRepository;
+    private final PlannedExerciseRepository plannedExerciseRepository;
 
     public List<ExerciseResponse> getAllExercises() {
         return exerciseRepository.findAll()
@@ -67,6 +70,9 @@ public class ExerciseService {
     public void deleteExercise(Long id) {
         if (!exerciseRepository.existsById(id)) {
             throw new ResourceNotFoundException("Exercise", id);
+        }
+        if (plannedExerciseRepository.existsByExerciseId(id) || exerciseLogRepository.existsByExerciseId(id)) {
+            throw new ConflictException("Exercise is used in a workout plan or log and cannot be deleted");
         }
         exerciseRepository.deleteById(id);
     }

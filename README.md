@@ -15,7 +15,7 @@ come from environment variables, BCrypt-encoded at startup:
 | `APP_PASSWORD` | Basic-auth password    | `admin`     |
 
 The dev defaults exist only so the app starts without configuration on the local
-H2 profile. **Set both variables explicitly before exposing the app anywhere.**
+H2 profile. On the `docker` profile both variables are required and startup fails without them.
 
 All `/api/**` endpoints require authentication. On the default dev profile the
 Swagger UI (`/swagger-ui.html`, `/v3/api-docs`) and H2 console (`/h2-console`) are
@@ -45,4 +45,49 @@ curl -u admin:admin http://localhost:8080/api/v1/cycles
 
 ```bash
 ./mvnw test
+```
+
+## Deployment (Fly.io + Neon)
+
+The app runs as a container on [Fly.io](https://fly.io) and stores its data in a free
+[Neon](https://neon.com) Postgres database. Liquibase creates the schema on first start.
+
+### Environment variables
+
+| Variable                     | Description                                                  |
+|------------------------------|--------------------------------------------------------------|
+| `SPRING_PROFILES_ACTIVE`     | Must be `docker` (already set in `fly.toml`)                 |
+| `SPRING_DATASOURCE_URL`      | `jdbc:postgresql://<neon-host>/<db>?sslmode=require`         |
+| `SPRING_DATASOURCE_USERNAME` | Neon role                                                    |
+| `SPRING_DATASOURCE_PASSWORD` | Neon password                                                |
+| `APP_USERNAME`               | Login username                                               |
+| `APP_PASSWORD`               | Login password                                               |
+
+### First deploy
+
+1. Create a Neon project in Frankfurt and copy its **direct** (not pooled) connection details.
+2. Pick a Fly app name and set it as `app` in `fly.toml`.
+3. Run the following. Keep `secrets set` on one line with quoted values.
+
+```bash
+fly auth login
+fly apps create <app>
+fly secrets set SPRING_DATASOURCE_URL='jdbc:postgresql://<neon-host>/<db>?sslmode=require' SPRING_DATASOURCE_USERNAME='<role>' SPRING_DATASOURCE_PASSWORD='<password>' APP_USERNAME='<you>' APP_PASSWORD='<strong-password>'
+fly deploy --ha=false
+```
+
+`--ha=false` keeps it to one machine, which keeps usage within the free monthly allowance.
+
+### Verify
+
+```bash
+curl -i https://<app>.fly.dev/actuator/health
+curl -u '<you>:<password>' https://<app>.fly.dev/api/v1/cycles
+```
+
+### Run the container locally
+
+```bash
+docker build -t fittracker .
+docker run --rm -p 8080:8080   -e SPRING_PROFILES_ACTIVE=docker   -e SPRING_DATASOURCE_URL=jdbc:postgresql://host.docker.internal:5432/fittracker   -e APP_USERNAME=me -e APP_PASSWORD=s3cret   fittracker
 ```
