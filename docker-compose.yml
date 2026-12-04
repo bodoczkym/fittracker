@@ -12,14 +12,5 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
-  # Uncomment when React frontend is ready
-  # frontend:
-  #   build: ./frontend
-  #   container_name: fittracker-ui
-  #   ports:
-  #     - "5173:5173"
-  #   depends_on:
-  #     - postgres
-
 volumes:
   postgres_data:
