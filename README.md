@@ -1,6 +1,6 @@
 # FitTracker
 
-A single-user bodybuilding workout tracker. Spring Boot 4 (Java 21) REST API.
+A single-user bodybuilding workout tracker. Spring Boot 4 (Java 21) REST API with an installable React frontend.
 
 See `CONTEXT.md` for the domain model and `docs/adr/` for architecture decisions.
 
@@ -41,10 +41,22 @@ The API listens on `http://localhost:8080`. Example authenticated request:
 curl -u admin:admin http://localhost:8080/api/v1/cycles
 ```
 
+## Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173` with the backend running. The dev server forwards `/api` to port 8080.
+In production the Docker image serves the built frontend from the same URL as the API (ADR-0005).
+
 ## Tests
 
 ```bash
 ./mvnw test
+cd frontend && npm test
 ```
 
 ## Deployment (Fly.io + Neon)
