@@ -3,6 +3,7 @@ package com.bodoczky.fittracker.service;
 import com.bodoczky.fittracker.dto.ExerciseHistoryEntryResponse;
 import com.bodoczky.fittracker.dto.ExerciseRequest;
 import com.bodoczky.fittracker.dto.ExerciseResponse;
+import com.bodoczky.fittracker.exception.ConflictException;
 import com.bodoczky.fittracker.exception.ResourceNotFoundException;
 import com.bodoczky.fittracker.model.Exercise;
 import com.bodoczky.fittracker.model.ExerciseLog;
@@ -12,6 +13,7 @@ import com.bodoczky.fittracker.model.WorkoutSession;
 import com.bodoczky.fittracker.model.enums.ExerciseCategory;
 import com.bodoczky.fittracker.repository.ExerciseLogRepository;
 import com.bodoczky.fittracker.repository.ExerciseRepository;
+import com.bodoczky.fittracker.repository.PlannedExerciseRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -39,6 +41,9 @@ class ExerciseServiceTest {
 
     @Mock
     private ExerciseLogRepository exerciseLogRepository;
+
+    @Mock
+    private PlannedExerciseRepository plannedExerciseRepository;
 
     @InjectMocks
     private ExerciseService exerciseService;
@@ -153,6 +158,17 @@ class ExerciseServiceTest {
         exerciseService.deleteExercise(1L);
 
         verify(exerciseRepository, times(1)).deleteById(1L);
+    }
+
+    @Test
+    void deleteExercise_throws_whenUsedInPlan() {
+        when(exerciseRepository.existsById(1L)).thenReturn(true);
+        when(plannedExerciseRepository.existsByExerciseId(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> exerciseService.deleteExercise(1L))
+                .isInstanceOf(ConflictException.class);
+
+        verify(exerciseRepository, never()).deleteById(any());
     }
 
     @Test

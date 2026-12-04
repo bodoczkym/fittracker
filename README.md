@@ -15,7 +15,7 @@ come from environment variables, BCrypt-encoded at startup:
 | `APP_PASSWORD` | Basic-auth password    | `admin`     |
 
 The dev defaults exist only so the app starts without configuration on the local
-H2 profile. **Set both variables explicitly before exposing the app anywhere.**
+H2 profile. On the `docker` profile both variables are required and startup fails without them.
 
 All `/api/**` endpoints require authentication. On the default dev profile the
 Swagger UI (`/swagger-ui.html`, `/v3/api-docs`) and H2 console (`/h2-console`) are
@@ -47,76 +47,47 @@ curl -u admin:admin http://localhost:8080/api/v1/cycles
 ./mvnw test
 ```
 
-## Deployment (Fly.io)
+## Deployment (Fly.io + Neon)
 
-The backend ships as a container on [Fly.io](https://fly.io) with managed Postgres
-(ADR-0001 auth, ADR-0002 Liquibase-owned schema). The `Dockerfile` (multi-stage Maven
-build → distroless JRE) and `fly.toml` are committed; the steps below are run once,
-interactively, against your Fly account.
+The app runs as a container on [Fly.io](https://fly.io) and stores its data in a free
+[Neon](https://neon.com) Postgres database. Liquibase creates the schema on first start.
 
 ### Environment variables
 
-On the `docker` profile the app reads its datasource and credentials from the
-environment. On Fly these are stored as secrets (encrypted, injected at runtime):
+| Variable                     | Description                                                  |
+|------------------------------|--------------------------------------------------------------|
+| `SPRING_PROFILES_ACTIVE`     | Must be `docker` (already set in `fly.toml`)                 |
+| `SPRING_DATASOURCE_URL`      | `jdbc:postgresql://<neon-host>/<db>?sslmode=require`         |
+| `SPRING_DATASOURCE_USERNAME` | Neon role                                                    |
+| `SPRING_DATASOURCE_PASSWORD` | Neon password                                                |
+| `APP_USERNAME`               | Login username                                               |
+| `APP_PASSWORD`               | Login password                                               |
 
-| Variable                     | Description                                  |
-|------------------------------|----------------------------------------------|
-| `SPRING_PROFILES_ACTIVE`     | Must be `docker` (already set in `fly.toml`)  |
-| `SPRING_DATASOURCE_URL`      | JDBC URL, e.g. `jdbc:postgresql://<host>:5432/<db>` |
-| `SPRING_DATASOURCE_USERNAME` | Postgres username                            |
-| `SPRING_DATASOURCE_PASSWORD` | Postgres password                            |
-| `APP_USERNAME`               | HTTP Basic username (no dev default in prod) |
-| `APP_PASSWORD`               | HTTP Basic password (no dev default in prod) |
+### First deploy
 
-`fly postgres attach` injects a `DATABASE_URL` like
-`postgres://user:pass@host:5432/db`. Spring needs it split into the three
-`SPRING_DATASOURCE_*` values above, with the URL rewritten to the
-`jdbc:postgresql://host:5432/db` form.
-
-### Build and run the container locally
+1. Create a Neon project in Frankfurt and copy its **direct** (not pooled) connection details.
+2. Pick a Fly app name and set it as `app` in `fly.toml`.
+3. Run the following. Keep `secrets set` on one line with quoted values.
 
 ```bash
-# Build the image (BuildKit required; on by default in modern Docker)
+fly auth login
+fly apps create <app>
+fly secrets set SPRING_DATASOURCE_URL='jdbc:postgresql://<neon-host>/<db>?sslmode=require' SPRING_DATASOURCE_USERNAME='<role>' SPRING_DATASOURCE_PASSWORD='<password>' APP_USERNAME='<you>' APP_PASSWORD='<strong-password>'
+fly deploy --ha=false
+```
+
+`--ha=false` keeps it to one machine, which keeps usage within the free monthly allowance.
+
+### Verify
+
+```bash
+curl -i https://<app>.fly.dev/actuator/health
+curl -u '<you>:<password>' https://<app>.fly.dev/api/v1/cycles
+```
+
+### Run the container locally
+
+```bash
 docker build -t fittracker .
-
-# Run against a local Postgres (e.g. the one in docker-compose.yml)
-docker run --rm -p 8080:8080 \
-  -e SPRING_DATASOURCE_URL=jdbc:postgresql://host.docker.internal:5432/fittracker \
-  -e SPRING_DATASOURCE_USERNAME=fittracker \
-  -e SPRING_DATASOURCE_PASSWORD=fittracker \
-  -e APP_USERNAME=me -e APP_PASSWORD=s3cret \
-  fittracker
+docker run --rm -p 8080:8080   -e SPRING_PROFILES_ACTIVE=docker   -e SPRING_DATASOURCE_URL=jdbc:postgresql://host.docker.internal:5432/fittracker   -e APP_USERNAME=me -e APP_PASSWORD=s3cret   fittracker
 ```
-
-### First deploy to Fly
-
-```bash
-fly launch --no-deploy        # set `app` + `primary_region` in fly.toml
-fly postgres create           # provision managed Postgres
-fly postgres attach <pg-app>  # wire it to this app (sets a DATABASE_URL secret)
-```
-
-`attach` only sets `DATABASE_URL` (in `postgres://user:pass@host:5432/db?sslmode=disable`
-form). Set the `SPRING_DATASOURCE_*` values Spring actually reads from it — keep
-`?sslmode=disable` (the private `.flycast` network is plaintext). Run `secrets set` as a
-**single line** with each value **quoted** (multi-line `\` continuations break on paste in
-some terminals, and an unquoted `?` is glob-expanded by zsh):
-
-```bash
-fly secrets set SPRING_DATASOURCE_URL='jdbc:postgresql://<host>:5432/<db>?sslmode=disable' SPRING_DATASOURCE_USERNAME='<user>' SPRING_DATASOURCE_PASSWORD='<pass>' APP_USERNAME='<you>' APP_PASSWORD='<strong-password>'
-```
-
-```bash
-fly deploy
-```
-
-Fly polls `GET /actuator/health` (permitted without auth) to gate the rollout.
-Verify the public URL once deployed:
-
-```bash
-curl -i https://<app>.fly.dev/api/v1/cycles            # 401 without credentials
-curl -u <you>:<password> https://<app>.fly.dev/api/v1/cycles  # 200
-```
-
-> The `fly.toml` VM is 512 MB — a JVM tends to OOM at the free-tier 256 MB. Drop it
-> only if you also constrain the heap.

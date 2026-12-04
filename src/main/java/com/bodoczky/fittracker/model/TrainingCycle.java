@@ -35,6 +35,7 @@ public class TrainingCycle {
     private String notes;
 
     @OneToMany(mappedBy = "trainingCycle", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("dayNumber ASC")
     @Builder.Default
     private List<WorkoutDay> workoutDays = new ArrayList<>();
 }

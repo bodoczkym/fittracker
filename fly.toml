@@ -9,7 +9,7 @@
 # (`fly secrets set ...`); see the Deployment section of README.md.
 
 app = "fittracker"
-primary_region = "ams"
+primary_region = "fra"
 
 [build]
 

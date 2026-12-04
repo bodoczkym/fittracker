@@ -48,6 +48,9 @@ management:
 app:
   cors:
     allowed-origins: http://localhost:5173
+  security:
+    username: ${APP_USERNAME:admin}
+    password: ${APP_PASSWORD:admin}
 
 ---
 
@@ -62,6 +65,9 @@ spring:
     driver-class-name: org.postgresql.Driver
     username: fittracker
     password: fittracker
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 0
 
   h2:
     console:
@@ -72,3 +78,13 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
+
+# Behind the Fly.io TLS proxy, so same-origin requests are not mistaken for CORS
+server:
+  forward-headers-strategy: framework
+
+# No defaults: startup fails if the credentials are not set
+app:
+  security:
+    username: ${APP_USERNAME}
+    password: ${APP_PASSWORD}

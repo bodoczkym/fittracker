@@ -16,6 +16,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.util.Assert;
 
 /**
  * HTTP Basic auth for the single operator (ADR-0001). One in-memory user, credentials
@@ -24,11 +25,15 @@ import org.springframework.security.web.SecurityFilterChain;
  *
  * <p>Two profile-specific filter chains: on the default dev profile the Swagger UI and
  * H2 console are open for convenience; on the {@code docker} (Postgres) profile every
- * request requires auth.
+ * request requires auth except the health probe and the static frontend files.
  */
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    private static final String[] FRONTEND_PATHS = {
+            "/", "/index.html", "/assets/**", "/icons/**", "/manifest.webmanifest", "/sw.js", "/workbox-*.js"
+    };
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -38,8 +43,9 @@ public class SecurityConfig {
     @Bean
     public UserDetailsService userDetailsService(
             PasswordEncoder passwordEncoder,
-            @Value("${APP_USERNAME:admin}") String username,
-            @Value("${APP_PASSWORD:admin}") String password) {
+            @Value("${app.security.username}") String username,
+            @Value("${app.security.password}") String password) {
+        Assert.hasText(password, "APP_PASSWORD must not be blank");
         UserDetails user = User.withUsername(username)
                 .password(passwordEncoder.encode(password))
                 .roles("USER")
@@ -57,6 +63,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         // Health probe for the host platform — must answer without credentials.
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, FRONTEND_PATHS).permitAll()
                         .requestMatchers(
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
@@ -74,7 +81,7 @@ public class SecurityConfig {
 
     /**
      * Docker/Postgres profile: every request requires authentication, except the health probe
-     * the host platform (Fly.io) polls without credentials.
+     * the host platform (Fly.io) polls without credentials and the static frontend files.
      */
     @Bean
     @Profile("docker")
@@ -82,6 +89,7 @@ public class SecurityConfig {
         http
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, FRONTEND_PATHS).permitAll()
                         .anyRequest().authenticated())
                 .csrf(csrf -> csrf.disable())
                 .httpBasic(Customizer.withDefaults())

@@ -10,6 +10,8 @@ import java.util.List;
 
 public interface ExerciseLogRepository extends JpaRepository<ExerciseLog, Long> {
 
+    boolean existsByExerciseId(Long exerciseId);
+
     List<ExerciseLog> findByWorkoutSessionIdOrderByOrderIndex(Long workoutSessionId);
 
     List<ExerciseLog> findByExerciseIdOrderByWorkoutSession_DateDesc(Long exerciseId);
@@ -23,8 +25,8 @@ public interface ExerciseLogRepository extends JpaRepository<ExerciseLog, Long> 
     @Query("""
             select l from ExerciseLog l
             where l.exercise.id = :exerciseId
-              and (:from is null or l.workoutSession.date >= :from)
-              and (:to is null or l.workoutSession.date <= :to)
+              and (cast(:from as LocalDate) is null or l.workoutSession.date >= :from)
+              and (cast(:to as LocalDate) is null or l.workoutSession.date <= :to)
             order by l.workoutSession.date desc, l.id desc
             """)
     List<ExerciseLog> findHistory(@Param("exerciseId") Long exerciseId,

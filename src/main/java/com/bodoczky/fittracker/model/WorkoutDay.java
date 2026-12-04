@@ -31,10 +31,12 @@ public class WorkoutDay {
     private String notes;
 
     @OneToMany(mappedBy = "workoutDay", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("orderIndex ASC, id ASC")
     @Builder.Default
     private List<PlannedExercise> plannedExercises = new ArrayList<>();
 
     @OneToMany(mappedBy = "workoutDay", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("date ASC, id ASC")
     @Builder.Default
     private List<WorkoutSession> workoutSessions = new ArrayList<>();
 }
