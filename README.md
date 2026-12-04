@@ -59,32 +59,39 @@ In production the Docker image serves the built frontend from the same URL as th
 cd frontend && npm test
 ```
 
-## Deployment (Fly.io + Neon)
+## Deployment (Fly.io)
 
-The app runs as a container on [Fly.io](https://fly.io) and stores its data in a free
-[Neon](https://neon.com) Postgres database. Liquibase creates the schema on first start.
+The app runs as a container on [Fly.io](https://fly.io) and stores its data in a
+[Fly Postgres](https://docs.fly.io/unmanaged-postgres) database in the same region. Liquibase
+creates the schema on first start.
 
 ### Environment variables
 
 | Variable                     | Description                                                  |
 |------------------------------|--------------------------------------------------------------|
 | `SPRING_PROFILES_ACTIVE`     | Must be `docker` (already set in `fly.toml`)                 |
-| `SPRING_DATASOURCE_URL`      | `jdbc:postgresql://<neon-host>/<db>?sslmode=require`         |
-| `SPRING_DATASOURCE_USERNAME` | Neon role                                                    |
-| `SPRING_DATASOURCE_PASSWORD` | Neon password                                                |
+| `SPRING_DATASOURCE_URL`      | `jdbc:postgresql://<db-app>.flycast/<db>?sslmode=disable`    |
+| `SPRING_DATASOURCE_USERNAME` | Postgres user                                                |
+| `SPRING_DATASOURCE_PASSWORD` | Postgres password                                            |
 | `APP_USERNAME`               | Login username                                               |
 | `APP_PASSWORD`               | Login password                                               |
 
 ### First deploy
 
-1. Create a Neon project in Frankfurt and copy its **direct** (not pooled) connection details.
-2. Pick a Fly app name and set it as `app` in `fly.toml`.
-3. Run the following. Keep `secrets set` on one line with quoted values.
+1. Pick a Fly app name and region and set them as `app` and `primary_region` in `fly.toml`.
+2. Create the app and a database in the same region:
 
 ```bash
 fly auth login
 fly apps create <app>
-fly secrets set SPRING_DATASOURCE_URL='jdbc:postgresql://<neon-host>/<db>?sslmode=require' SPRING_DATASOURCE_USERNAME='<role>' SPRING_DATASOURCE_PASSWORD='<password>' APP_USERNAME='<you>' APP_PASSWORD='<strong-password>'
+fly postgres create --name <db-app> --region <region>
+fly postgres attach <db-app> -a <app>
+```
+
+3. `attach` prints a `DATABASE_URL`. Use its user, password and database name below. Keep `secrets set` on one line with quoted values.
+
+```bash
+fly secrets set SPRING_DATASOURCE_URL='jdbc:postgresql://<db-app>.flycast/<db>?sslmode=disable' SPRING_DATASOURCE_USERNAME='<user>' SPRING_DATASOURCE_PASSWORD='<password>' APP_USERNAME='<you>' APP_PASSWORD='<strong-password>'
 fly deploy --ha=false
 ```
 
